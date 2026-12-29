@@ -55,12 +55,12 @@ jobs:
       if: github.event_name == 'push'
       uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c
       with:
-        directory: ./order-service
+        directory: ${{ github.workspace }}/order-service
         correlator: ${{ github.job }}-order-service
 
     - name: Update dependency graph for stock-service
       if: github.event_name == 'push'
       uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c
       with:
-        directory: ./stock-service
+        directory: ${{ github.workspace }}/stock-service
         correlator: ${{ github.job }}-stock-service
