@@ -3,7 +3,10 @@ package id.my.hendisantika.orderservice.listener;
 import id.my.hendisantika.orderservice.entity.enums.Operation;
 import id.my.hendisantika.orderservice.service.OutboxService;
 import io.debezium.config.Configuration;
-import io.debezium.embedded.EmbeddedEngine;
+import io.debezium.embedded.Connect;
+import io.debezium.engine.DebeziumEngine;
+import io.debezium.engine.RecordChangeEvent;
+import io.debezium.engine.format.ChangeEventFormat;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +16,7 @@ import org.apache.kafka.connect.data.Struct;
 import org.apache.kafka.connect.source.SourceRecord;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -37,14 +41,15 @@ public class DebeziumSourceEventListener {
 
     private final Executor executor = Executors.newSingleThreadExecutor();
 
-    private final EmbeddedEngine engine;
+    private final DebeziumEngine<RecordChangeEvent<SourceRecord>> engine;
     private final OutboxService outboxService;
 
     private DebeziumSourceEventListener(Configuration sagaConnector, OutboxService outboxService) {
-        this.engine = EmbeddedEngine
-                .create()
-                .using(sagaConnector)
-                .notifying(this::handleEvent).build();
+        this.engine = DebeziumEngine
+                .create(ChangeEventFormat.of(Connect.class))
+                .using(sagaConnector.asProperties())
+                .notifying(event -> handleEvent(event.record()))
+                .build();
 
         this.outboxService = outboxService;
     }
@@ -57,7 +62,11 @@ public class DebeziumSourceEventListener {
     @PreDestroy
     private void stop() {
         if (this.engine != null) {
-            this.engine.stop();
+            try {
+                this.engine.close();
+            } catch (IOException e) {
+                log.warn("Failed to close Debezium engine", e);
+            }
         }
     }
 

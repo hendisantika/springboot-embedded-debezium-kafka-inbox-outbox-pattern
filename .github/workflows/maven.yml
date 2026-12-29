@@ -14,6 +14,9 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
 
@@ -27,6 +30,19 @@ jobs:
         java-version: '25'
         distribution: 'temurin'
         cache: maven
+    # Integration tests (contextLoads) need PostgreSQL with logical replication for Debezium.
+    # Service containers cannot override the command, so start it manually.
+    - name: Start PostgreSQL (wal_level=logical)
+      run: |
+        docker run -d --name saga-postgres \
+          -e POSTGRES_USER=saga -e POSTGRES_PASSWORD=saga -e POSTGRES_DB=saga \
+          -p 5433:5432 postgres:16-alpine postgres -c wal_level=logical
+        for i in $(seq 1 30); do
+          docker exec saga-postgres pg_isready -U saga -d saga && exit 0
+          sleep 2
+        done
+        echo "PostgreSQL did not become ready" && docker logs saga-postgres && exit 1
+
     - name: Build with Maven for order-service
       run: mvn -B package --file ./order-service/pom.xml
 
@@ -34,5 +50,17 @@ jobs:
       run: mvn -B package --file ./stock-service/pom.xml
 
     # Optional: Uploads the full dependency graph to GitHub to improve the quality of Dependabot alerts this repository can receive
-    - name: Update dependency graph
+    # Only on push to main: pull requests (e.g. from Dependabot) get a read-only token.
+    - name: Update dependency graph for order-service
+      if: github.event_name == 'push'
       uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c
+      with:
+        directory: ./order-service
+        correlator: ${{ github.job }}-order-service
+
+    - name: Update dependency graph for stock-service
+      if: github.event_name == 'push'
+      uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c
+      with:
+        directory: ./stock-service
+        correlator: ${{ github.job }}-stock-service
