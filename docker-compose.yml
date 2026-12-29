@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine3.20
+    image: postgres:17-alpine3.20
     container_name: postgres
     environment:
       - POSTGRES_USER=saga
@@ -46,7 +46,7 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_HEAP_OPTS: "-Xmx256M -Xms256M"
   init-kafka:
-    image: confluentinc/cp-kafka:7.6.1
+    image: confluentinc/cp-kafka:8.4.1
     depends_on:
       - kafka
     entrypoint: [ '/bin/sh', '-c' ]
